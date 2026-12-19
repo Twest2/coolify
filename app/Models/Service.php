@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Exceptions\ComposeRejectedException;
+use App\Jobs\SyncRemoteServerRouteJob;
 use App\Services\ContainerStatusAggregator;
 use App\Services\DockerImageParser;
 use App\Support\DomainPortOverrides;
@@ -120,6 +121,11 @@ class Service extends BaseModel
             if ($service->exists && $service->isDirty(['environment_id', 'server_id']) && ! $service->isDirty('docker_compose')) {
                 $service->keepSavedLegacyRoutingPorts();
                 $service->docker_compose = null;
+            }
+        });
+        static::updated(function (self $service): void {
+            if ($service->wasChanged(['docker_compose', 'docker_compose_raw', 'server_id', 'destination_id', 'destination_type'])) {
+                SyncRemoteServerRouteJob::dispatch($service)->afterCommit();
             }
         });
     }
